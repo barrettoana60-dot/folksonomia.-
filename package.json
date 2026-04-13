@@ -1,0 +1,75 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+
+function TagBadge({ children, tone = 'neutral' }) {
+  return <span className={`tag-badge tag-${tone}`}>{children}</span>;
+}
+
+export default function WorkCard({ work, session, onTagSubmitted }) {
+  const [draftTag, setDraftTag] = useState('');
+  const [draftJustification, setDraftJustification] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const liveSuggestions = useMemo(() => {
+    const current = draftTag.trim().toLowerCase();
+    if (!current) return work.recommendedTags.slice(0, 5);
+    return work.recommendedTags.filter((candidate) => candidate.toLowerCase().includes(current) || current.includes(candidate.toLowerCase())).slice(0, 5);
+  }, [draftTag, work.recommendedTags]);
+
+  async function submitTag(event) {
+    event.preventDefault();
+    if (!draftTag.trim()) return;
+    setSubmitting(true);
+    setFeedback('');
+    try {
+      const response = await fetch('/api/tags', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ guestId: session.guestId, guestName: session.guestName, workId: work.id, tag: draftTag, justification: draftJustification })
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || 'Falha ao gravar a tag.');
+      setDraftTag('');
+      setDraftJustification('');
+      onTagSubmitted(payload.bootstrap);
+    } catch (error) {
+      setFeedback(error.message || 'Não foi possível salvar a tag.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <article className="work-card">
+      <div className="work-image-wrap"><img src={work.imageUrl} alt={work.title} className="work-image" /></div>
+      <div className="work-content">
+        <div className="work-header">
+          <div className="work-id">Obra {work.id}</div>
+          <h3 className="work-title">{work.title}</h3>
+          <div className="work-meta">{work.artist} · {work.year}</div>
+        </div>
+        <p className="work-description">{work.description}</p>
+        <div className="tag-cloud">
+          {work.topTags.length ? work.topTags.map((item) => <TagBadge key={`${work.id}-${item.tag}`} tone="blue">{item.tag} ({item.count})</TagBadge>) : <span className="empty-line">Ainda não há marcações para esta obra.</span>}
+        </div>
+        <form className="tag-form" onSubmit={submitTag}>
+          <div className="field-group">
+            <label className="field-label" htmlFor={`tag-${work.id}`}>Nova tag</label>
+            <input id={`tag-${work.id}`} className="glass-input" value={draftTag} placeholder="Ex.: trabalho, noite, modernismo" onChange={(event) => setDraftTag(event.target.value)} />
+          </div>
+          <div className="field-group">
+            <label className="field-label" htmlFor={`why-${work.id}`}>Justificativa opcional</label>
+            <textarea id={`why-${work.id}`} className="glass-input glass-textarea small-textarea" value={draftJustification} placeholder="Explique por que essa palavra descreve a obra." onChange={(event) => setDraftJustification(event.target.value)} />
+          </div>
+          <div className="tag-suggestion-row">{liveSuggestions.map((suggestion) => <button key={`${work.id}-suggestion-${suggestion}`} type="button" className="suggestion-chip" onClick={() => setDraftTag(suggestion)}>{suggestion}</button>)}</div>
+          <div className="tag-form-footer">
+            <div className="inline-note">Sinais emergentes: {work.emergentSignals.map((signal) => signal.tag).join(' · ') || 'Nenhum ainda'}</div>
+            <button type="submit" className="action-button" disabled={!draftTag.trim() || submitting}>{submitting ? 'Salvando...' : 'Adicionar Tag'}</button>
+          </div>
+        </form>
+        {feedback ? <div className="error-inline">{feedback}</div> : null}
+      </div>
+    </article>
+  );
+}

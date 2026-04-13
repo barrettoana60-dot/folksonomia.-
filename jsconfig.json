@@ -1,0 +1,36 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import SectionCard from '@/components/common/SectionCard';
+import WorkCard from '@/components/WorkCard';
+
+export default function WorksGrid({ data, session, onRefresh }) {
+  const [searchId, setSearchId] = useState('');
+  const [sortDirection, setSortDirection] = useState('asc');
+  const filteredWorks = useMemo(() => {
+    const byId = searchId.trim() ? data.works.filter((work) => String(work.id) === searchId.trim()) : data.works;
+    return [...byId].sort((left, right) => (sortDirection === 'asc' ? left.id - right.id : right.id - left.id));
+  }, [data.works, searchId, sortDirection]);
+
+  return (
+    <div className="stack-lg">
+      <SectionCard title="Galeria de Obras" subtitle="Explore as obras e contribua com marcações livres e justificadas.">
+        <div className="toolbar-grid">
+          <div className="field-group">
+            <label className="field-label" htmlFor="search-id">Filtrar por número da obra</label>
+            <input id="search-id" className="glass-input" placeholder="Ex.: 1, 2, 3" value={searchId} onChange={(event) => setSearchId(event.target.value)} />
+          </div>
+          <div className="field-group">
+            <label className="field-label" htmlFor="sort-direction">Ordenação</label>
+            <select id="sort-direction" className="glass-input" value={sortDirection} onChange={(event) => setSortDirection(event.target.value)}>
+              <option value="asc">Número crescente</option>
+              <option value="desc">Número decrescente</option>
+            </select>
+          </div>
+        </div>
+        <div className="counter-line">Exibindo <strong>{filteredWorks.length}</strong> obra(s)</div>
+      </SectionCard>
+      <div className="works-grid">{filteredWorks.map((work) => <WorkCard key={work.id} work={work} session={session} onTagSubmitted={onRefresh} />)}</div>
+    </div>
+  );
+}
